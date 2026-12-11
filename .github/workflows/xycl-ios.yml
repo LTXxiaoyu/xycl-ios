@@ -42,6 +42,8 @@ jobs:
           restore-keys: xycl-jre-
 
       - name: Build sideload ipa
+        env:
+          MAKEFLAGS: -k
         run: |
           make -j"$(sysctl -n hw.logicalcpu)" package PLATFORM=2 RELEASE=1 BOOTJDK="$JAVA_HOME/bin"
 
