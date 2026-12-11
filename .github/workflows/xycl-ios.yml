@@ -42,8 +42,6 @@ jobs:
           restore-keys: xycl-jre-
 
       - name: Build sideload ipa
-        env:
-          MAKEFLAGS: -k
         run: |
           make -j"$(sysctl -n hw.logicalcpu)" package PLATFORM=2 RELEASE=1 BOOTJDK="$JAVA_HOME/bin"
 
@@ -54,7 +52,7 @@ jobs:
           ls -la out
 
       - name: Clean for TrollStore build
-        run: make clean
+        run: make clean BOOTJDK="$JAVA_HOME/bin"
 
       - name: Build TrollStore tipa
         run: |
@@ -67,6 +65,7 @@ jobs:
           ls -la out
 
       - name: Upload artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: XYCL-iOS
