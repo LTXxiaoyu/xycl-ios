@@ -10,7 +10,7 @@
 #import "utils.h"
 
 #import "authenticator/BaseAuthenticator.h"
-#import "authenticator/LocalAuthenticator.h"
+#import "authenticator/BaseAuthenticator.h"
 
 static MinecraftResourceDownloadTask *XYTask;
 static dispatch_source_t XYTimer;
