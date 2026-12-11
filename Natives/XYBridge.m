@@ -442,7 +442,8 @@ static NSString *const kXYDefaultsJoinAddress = @"xycl.joinAddress";
 
 - (BOOL)deleteVersion:(NSString *)version {
     if (![version isKindOfClass:NSString.class] || !version.length) return NO;
-    return [NSFileManager.defaultManager removeItemAtPath:[XYGameDir() stringByAppendingPathComponent:@"versions"].stringByAppendingPathComponent(version) error:nil];
+    NSString *dir = [[XYGameDir() stringByAppendingPathComponent:@"versions"] stringByAppendingPathComponent:version];
+    return [NSFileManager.defaultManager removeItemAtPath:dir error:nil];
 }
 
 - (NSString *)currentVersion { return XYStringDefault(kXYDefaultsCurrentVersion, @""); }
@@ -659,8 +660,11 @@ static NSString *XYFormatTime(NSDate *date) {
         fileName = @"xy_all_logs.txt";
     } else {
         text = [self readLog:name];
-        fileName = [name lastPathComponent] ?: @"xy_log.txt";
-        if (![fileName.pathExtension.length]) fileName = [fileName stringByAppendingString:@".txt"];
+        NSString *base = [name lastPathComponent];
+        if (!base.length) base = @"xy_log.txt";
+        fileName = base;
+        NSString *ext = [fileName pathExtension];
+        if (!ext.length) fileName = [fileName stringByAppendingString:@".txt"];
     }
     if (!text.length) {
         XYJS(@"onLogShared", @[@NO, @"日志为空"]);
@@ -806,7 +810,7 @@ static NSString *XYFormatTime(NSDate *date) {
         id value = all[key];
         NSString *name = [key substringFromIndex:6];
         if ([value isKindOfClass:NSString.class]) out[name] = value;
-        else if ([value isKindOfClass:NSNumber.class]) out[name] = value.stringValue;
+        else if ([value isKindOfClass:NSNumber.class]) out[name] = [(NSNumber *)value stringValue];
         else if ([value isKindOfClass:NSArray.class] || [value isKindOfClass:NSDictionary.class]) {
             NSData *data = [NSJSONSerialization isValidJSONObject:value] ? [NSJSONSerialization dataWithJSONObject:value options:0 error:nil] : nil;
             out[name] = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : [value description];
