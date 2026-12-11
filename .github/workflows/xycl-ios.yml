@@ -24,7 +24,7 @@ jobs:
       - name: Setup JDK 8 (BOOTJDK)
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "8"
 
       - name: Install build tools
