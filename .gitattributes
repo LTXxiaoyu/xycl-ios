@@ -1,0 +1,8 @@
+# 统一换行：脚本必须 LF，否则 macOS 上会报 bad interpreter
+* text=auto
+*.sh text eol=lf
+Makefile text eol=lf
+*.m text
+*.h text
+*.yml text
+*.html text

@@ -1,0 +1,67 @@
+name: XYCL iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, xycl-ios ]
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: recursive
+
+      - name: Setup JDK 8 (BOOTJDK)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - name: Install build tools
+        run: |
+          brew install cmake ldid
+          cmake --version
+
+      # 缓存 4 个 JRE（约 1 GB）的下载和解压，重复构建能省 10-15 分钟
+      - name: Cache JRE downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            depends
+          key: xycl-jre-${{ hashFiles('Makefile') }}
+          restore-keys: xycl-jre-
+
+      - name: Build sideload ipa
+        run: |
+          make -j"$(sysctl -n hw.logicalcpu)" package PLATFORM=2 RELEASE=1 BOOTJDK="$JAVA_HOME/bin"
+
+      - name: Collect sideload ipa
+        run: |
+          mkdir -p out
+          cp artifacts/org.angelauramc.amethyst-2.0.0-ios.ipa out/XYCL-2.0.0.ipa
+          ls -la out
+
+      - name: Clean for TrollStore build
+        run: make clean
+
+      - name: Build TrollStore tipa
+        run: |
+          make -j"$(sysctl -n hw.logicalcpu)" package PLATFORM=2 RELEASE=1 TROLLSTORE_JIT_ENT=1 BOOTJDK="$JAVA_HOME/bin"
+
+      - name: Collect tipa and runtimes
+        run: |
+          cp artifacts/org.angelauramc.amethyst-2.0.0-ios-trollstore.tipa out/XYCL-2.0.0-trollstore.tipa
+          cp artifacts/java_runtimes.zip out/java_runtimes.zip || true
+          ls -la out
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: XYCL-iOS
+          path: out/*
+          retention-days: 30
