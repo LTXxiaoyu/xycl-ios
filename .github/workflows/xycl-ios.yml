@@ -2,12 +2,17 @@ name: XYCL iOS Build
 
 on:
   workflow_dispatch:
+
   push:
     branches: [ main, xycl-ios ]
 
+concurrency:
+  group: xycl-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 180
     steps:
       - name: Checkout
