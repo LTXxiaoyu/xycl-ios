@@ -48,7 +48,7 @@ jobs:
       - name: Collect sideload ipa
         run: |
           mkdir -p out
-          cp artifacts/org.angelauramc.amethyst-2.0.0-ios.ipa out/XYCL-2.0.0.ipa
+          cp artifacts/org.angelauramc.amethyst-2.0.1-ios.ipa out/XYCL-2.0.1.ipa
           ls -la out
 
       - name: Clean for TrollStore build
@@ -60,7 +60,7 @@ jobs:
 
       - name: Collect tipa and runtimes
         run: |
-          cp artifacts/org.angelauramc.amethyst-2.0.0-ios-trollstore.tipa out/XYCL-2.0.0-trollstore.tipa
+          cp artifacts/org.angelauramc.amethyst-2.0.1-ios-trollstore.tipa out/XYCL-2.0.1-trollstore.tipa
           cp artifacts/java_runtimes.zip out/java_runtimes.zip || true
           ls -la out
 
