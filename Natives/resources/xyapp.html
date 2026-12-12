@@ -3395,7 +3395,9 @@ applyDarkMode(c?'on':'off');
 /* XYCL 更新源：优先「加速器 + GitHub releases/latest」（发版只需传 Release，不用维护 json），
    失败再回退到仓库里的 update.json。下载地址同样会套加速器。 */
 var XY_GH_PROXY = 'https://gh-proxy.com/';
-var XY_GH_REPO = 'LTXxiaoyu/xiaoyu.github.io';
+var XY_IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var XY_GH_REPO = XY_IS_IOS ? 'LTXxiaoyu/xycl-ios' : 'LTXxiaoyu/xiaoyu.github.io';
+var XY_PKG_RE = XY_IS_IOS ? /\.ipa$/i : /\.apk$/i;
 var XY_UPDATE_URLS = [
   XY_GH_PROXY + 'https://api.github.com/repos/' + XY_GH_REPO + '/releases/latest',
   'https://api.github.com/repos/' + XY_GH_REPO + '/releases/latest',
@@ -3483,7 +3485,7 @@ if(!j) return null;
 if(j.assets && j.assets.length){
 for(var ai = 0; ai < j.assets.length; ai++){
 var asset = j.assets[ai];
-if(asset && asset.name && /\.apk$/i.test(asset.name)){
+if(asset && asset.name && XY_PKG_RE.test(asset.name)){
 j.version = j.version || j.tag_name || j.name || '';
 j.url = j.url || asset.browser_download_url || '';
 if(!j.notes) j.notes = j.body || '';
@@ -3494,7 +3496,7 @@ break;
 var latest = j.version || j.tag_name || j.tag || j.latest || '';
 var link = j.url || j.html_url || j.download || j.download_url || j.apk || '';
 if(!latest || !link) return null;
-if(/^https:\/\/github\.com\//i.test(link)) link = XY_GH_PROXY + link;
+if(!XY_IS_IOS && /^https:\/\/github\.com\//i.test(link)) link = XY_GH_PROXY + link;
 return { latest: String(latest), link: link, notes: j.notes || j.body || j.changelog || j.desc || '' };
 }
 
@@ -3534,6 +3536,7 @@ if(!info) return;
 if(!xyVerNewer(info.latest, xyAppVersion())) return;
 window.__updateLink = info.link;
 xyLatestVersion = info.latest;
+if(XY_IS_IOS){ xyShowManualUpdate(info); return; }
 if(getUpdateMode() !== 'auto'){ xyShowManualUpdate(info); return; }
 xyShowAutoUpdate(info.latest);
 try{
@@ -3820,6 +3823,17 @@ function doUpdateDownload(){
 var u = window.__updateLink;
 closeUpdateModal();
 if(!u){ showToast(currentLang==='zh'?'没有下载地址':'No download link','error'); return; }
+if(XY_IS_IOS){
+try{
+if(window.Android && Android.openUrl){
+Android.openUrl(u);
+showToast(currentLang==='zh'?'已打开下载页：下载 ipa 后用全能签重签安装':'Opened download page: download the ipa, then re-sign it','info');
+return;
+}
+}catch(e){}
+showToast(currentLang==='zh'?'iOS 版无法直接安装，请在 GitHub Release 下载 ipa':'iOS cannot install directly; download the ipa from GitHub Releases','warning');
+return;
+}
 try{
 if(window.Android && Android.updateDownload){
 Android.updateDownload(u, xyLatestVersion || '');
