@@ -34,6 +34,7 @@ static NSString *const kXYDefaultsJoinAddress = @"xycl.joinAddress";
 @property(nonatomic) UIView *launchHUD;
 @property(nonatomic) UILabel *launchLabel;
 @property(nonatomic) UIProgressView *launchProgress;
+- (void)fetchTextAsync:(NSString *)urlString token:(id)token;
 @end
 
 @implementation XYBridge
@@ -823,7 +824,9 @@ static NSString *XYFormatTime(NSDate *date) {
 
 - (void)storageSet:(NSArray *)args {
     if (args.count < 2) return;
-    [XYDefaults() setObject:args[1] forKey:[@"xyweb." stringByAppendingString:args[0]]];
+    id value = args[1];
+    if (!value || value == NSNull.null) return;
+    [XYDefaults() setObject:value forKey:[@"xyweb." stringByAppendingString:XYValueString(args[0])]];
 }
 
 - (void)storageRemove:(NSArray *)args {
@@ -837,7 +840,52 @@ static NSString *XYFormatTime(NSDate *date) {
     }
 }
 
+static dispatch_queue_t xyBridgeStorageQueue(void) {
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ queue = dispatch_queue_create("com.xycl.storage", DISPATCH_QUEUE_SERIAL); });
+    return queue;
+}
+
+- (void)fetchTextAsync:(NSString *)urlString token:(id)token {
+    NSURL *url = [NSURL URLWithString:urlString ?: @""];
+    if (!url || !url.scheme) {
+        XYJS(@"__xyFetchDone", @[token ?: @0, @0, @""]);
+        return;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    request.timeoutInterval = 20;
+    [request setValue:@"XYCL-iOS/2.0.3" forHTTPHeaderField:@"User-Agent"];
+    NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+        NSInteger status = 0;
+        NSString *text = @"";
+        if ([response isKindOfClass:NSHTTPURLResponse.class]) status = [(NSHTTPURLResponse *)response statusCode];
+        if (data.length && !error) {
+            text = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
+        }
+        if (error) status = 0;
+        XYJS(@"__xyFetchDone", @[token ?: @0, @(status), text]);
+    }];
+    [task resume];
+}
+
 - (void)handleAsyncMessage:(NSDictionary *)body {
+    if (![body isKindOfClass:NSDictionary.class]) return;
+    NSString *method = body[@"m"];
+    NSArray *args = [body[@"a"] isKindOfClass:NSArray.class] ? body[@"a"] : @[];
+    if (![method isKindOfClass:NSString.class]) return;
+    if ([method isEqualToString:@"__fetchAsync"]) {
+        [self fetchTextAsync:(args.count > 0 ? XYValueString(args[0]) : @"") token:(args.count > 1 ? args[1] : @0)];
+        return;
+    }
+    if ([method isEqualToString:@"__storage_set"] || [method isEqualToString:@"__storage_del"] || [method isEqualToString:@"__storage_clear"]) {
+        dispatch_async(xyBridgeStorageQueue(), ^{
+            if ([method isEqualToString:@"__storage_set"]) [self storageSet:args];
+            else if ([method isEqualToString:@"__storage_del"]) [self storageRemove:args];
+            else [self storageClear];
+        });
+        return;
+    }
     NSLog(@"[XYCL] async message: %@", body);
 }
 

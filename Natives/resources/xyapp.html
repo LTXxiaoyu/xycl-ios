@@ -3463,22 +3463,45 @@ var m = document.getElementById('updatePrefModal');
 if(m) m.classList.remove('show');
 }
 
-/* 拉取最新版本信息（多地址回退），失败返回 null */
-function xyFetchLatest(){
+/* 异步 GET 文本（原生侧异步请求，失败回退 Android.fetchText） */
+function xyHttpGetText(url, cb){
+var done = false;
+function finish(txt){
+if(done) return;
+done = true;
+cb(typeof txt === 'string' ? txt : '');
+}
+function fallback(){
+var t = '';
+try{ t = (window.Android && Android.fetchText) ? Android.fetchText(url) : ''; }catch(e){ t = ''; }
+finish(t || '');
+}
+try{
+var xhr = new XMLHttpRequest();
+xhr.open('GET', url, true);
+xhr.onload = function(){
+if(xhr.status >= 200 && xhr.status < 300){ finish(xhr.responseText); return; }
+if(xhr.status === 0 || !xhr.status){ fallback(); return; }
+finish('');
+};
+xhr.onerror = fallback;
+xhr.ontimeout = fallback;
+xhr.send();
+}catch(e){
+fallback();
+}
+}
+
+/* 拉取最新版本信息（多地址回退），异步回调 null 表示失败 */
+function xyFetchLatest(cb){
 var urls = XY_UPDATE_URLS.slice();
 try{
 var ov = localStorage.getItem('xyUpdateUrl');
 if(ov) urls = [ov];
 }catch(e){}
-var txt = '';
-for(var ui = 0; ui < urls.length; ui++){
-var tu = urls[ui];
-if(!tu) continue;
-var tt = '';
-try{ tt = (window.Android && Android.fetchText) ? Android.fetchText(tu) : ''; }catch(e){ tt = ''; }
-if(tt && tt.length > 4 && tt.replace(/\s/g,'').charAt(0) === '{'){ txt = tt; break; }
-}
-if(!txt) return null;
+var idx = 0;
+function parseLatest(txt){
+if(!txt || txt.length <= 4 || txt.replace(/\s/g,'').charAt(0) !== '{') return null;
 var j = null;
 try{ j = JSON.parse(txt); }catch(e){ j = null; }
 if(!j) return null;
@@ -3498,6 +3521,18 @@ var link = j.url || j.html_url || j.download || j.download_url || j.apk || '';
 if(!latest || !link) return null;
 if(!XY_IS_IOS && /^https:\/\/github\.com\//i.test(link)) link = XY_GH_PROXY + link;
 return { latest: String(latest), link: link, notes: j.notes || j.body || j.changelog || j.desc || '' };
+}
+function step(){
+if(idx >= urls.length){ cb(null); return; }
+var tu = urls[idx++];
+if(!tu){ step(); return; }
+xyHttpGetText(tu, function(txt){
+var info = parseLatest(txt);
+if(info){ cb(info); return; }
+step();
+});
+}
+step();
 }
 
 /* 手动更新的弹框：发现新版本 + 版本号 + 是否更新 */
@@ -3531,7 +3566,7 @@ if(m) m.classList.remove('show');
 
 /* 启动时检查更新：自动模式直接下载安装（进度框），手动模式弹框问是否更新 */
 function autoCheckUpdate(){
-var info = xyFetchLatest();
+xyFetchLatest(function(info){
 if(!info) return;
 if(!xyVerNewer(info.latest, xyAppVersion())) return;
 window.__updateLink = info.link;
@@ -3544,6 +3579,7 @@ if(window.Android && Android.updateDownload){ Android.updateDownload(info.link, 
 }catch(e){}
 xyHideAutoUpdate();
 xyShowManualUpdate(info);
+});
 }
 
 function xyParseVer(v){
@@ -3663,18 +3699,20 @@ function xyIntroCached(){
   return null;
 }
 
-function xyIntroFetch(){
-  for(var i = 0; i < XY_RELEASES_URLS.length; i++){
-    var txt = '';
-    try{ txt = (window.Android && Android.fetchText) ? Android.fetchText(XY_RELEASES_URLS[i]) : ''; }catch(e){ txt = ''; }
-    if(!txt) continue;
-    var j = null;
-    try{ j = JSON.parse(txt); }catch(e){ j = null; }
-    if(!j || !j.length) continue;
-    try{ localStorage.setItem(XY_INTRO_CACHE_KEY, JSON.stringify({ t: Date.now(), d: j })); }catch(e){}
-    return j;
+function xyIntroFetch(cb){
+  var i = 0;
+  function step(){
+    if(i >= XY_RELEASES_URLS.length){ cb(null); return; }
+    xyHttpGetText(XY_RELEASES_URLS[i++], function(txt){
+      if(!txt){ step(); return; }
+      var j = null;
+      try{ j = JSON.parse(txt); }catch(e){ j = null; }
+      if(!j || !j.length){ step(); return; }
+      try{ localStorage.setItem(XY_INTRO_CACHE_KEY, JSON.stringify({ t: Date.now(), d: j })); }catch(e){}
+      cb(j);
+    });
   }
-  return null;
+  step();
 }
 
 function xyRefreshNewsBadge(){
@@ -3698,18 +3736,19 @@ function openVersionIntro(){
   if(m) m.classList.add('show');
   /* 先弹框再联网刷新版本列表，避免卡住打开动作 */
   setTimeout(function(){
-    var fresh = xyIntroFetch();
-    if(fresh && fresh.length){
-      xyIntroList = xyIntroBuildList(fresh);
-      var keep = false;
-      for(var k = 0; k < xyIntroList.length; k++){ if(xyIntroList[k].tag === xyIntroSelTag) keep = true; }
-      if(!keep) xyIntroSelTag = xyIntroList[0].tag;
-      setTextEl('introVerText', 'v' + xyIntroSelTag);
-      setTextEl('newsLatestVer', 'v' + xyIntroList[0].tag);
-      xyIntroRenderList();
-    } else if(!xyIntroCached()){
-      setTextEl('introVerText', 'v' + xyIntroSelTag);
-    }
+    xyIntroFetch(function(fresh){
+      if(fresh && fresh.length){
+        xyIntroList = xyIntroBuildList(fresh);
+        var keep = false;
+        for(var k = 0; k < xyIntroList.length; k++){ if(xyIntroList[k].tag === xyIntroSelTag) keep = true; }
+        if(!keep) xyIntroSelTag = xyIntroList[0].tag;
+        setTextEl('introVerText', 'v' + xyIntroSelTag);
+        setTextEl('newsLatestVer', 'v' + xyIntroList[0].tag);
+        xyIntroRenderList();
+      } else if(!xyIntroCached()){
+        setTextEl('introVerText', 'v' + xyIntroSelTag);
+      }
+    });
   }, 60);
 }
 
@@ -3743,7 +3782,7 @@ function closeIntroModal(){
 
 function checkUpdate(silent){
 var zh = currentLang === 'zh';
-var info = xyFetchLatest();
+xyFetchLatest(function(info){
 if(!info){
 if(!silent) showToast(zh ? '检查更新失败，请检查网络' : 'Check failed, verify network', 'error');
 return;
@@ -3753,6 +3792,7 @@ if(!silent) showToast((zh ? '当前已是最新版本 v' : 'Already the latest v
 return;
 }
 xyShowManualUpdate(info);
+});
 }
 
 function closeUpdateModal(){var m=document.getElementById('updateModal');if(m)m.classList.remove('show');}

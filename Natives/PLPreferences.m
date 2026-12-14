@@ -39,7 +39,7 @@
             @"disable_haptics": @NO,
             @"slideable_hotbar": @NO,
             @"press_duration": @(400),
-            @"button_scale": @(100),
+            @"button_scale": @(realUIIdiom == UIUserInterfaceIdiomPad ? 150 : 100),
             @"mouse_scale": @(100),
             @"mouse_speed": @(100),
             @"virtmouse_enable": @NO,
@@ -96,6 +96,7 @@
         }.mutableCopy;
         // TODO: isolate this or add account picker into profile editor(?)
         defaults[@"internal"][@"selected_account"] = @"";
+        defaults[@"internal"][@"xycl_tablet_controls"] = @YES;
     }
 
     return defaults;
@@ -179,6 +180,12 @@
             NSDebugLog(@"[PLPreferences] Set default vaule: %@: %@", key, value);
             pref[section][key] = value;
         }
+    }
+    if (global && ![pref[@"internal"][@"xycl_tablet_controls"] boolValue]) {
+        if (realUIIdiom == UIUserInterfaceIdiomPad && [pref[@"control"][@"button_scale"] intValue] == 100) {
+            pref[@"control"][@"button_scale"] = @(150);
+        }
+        pref[@"internal"][@"xycl_tablet_controls"] = @YES;
     }
     return pref;
 }
