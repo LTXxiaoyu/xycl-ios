@@ -12,7 +12,7 @@
 
 #pragma mark - JS shim
 
-static NSString *const kXYShim = "(function(){\n"
+static NSString *const kXYShim = @"(function(){\n"
 "  if (window.Android) { return; }\n"
 "  function call(name, args) {\n"
 "    try {\n"
